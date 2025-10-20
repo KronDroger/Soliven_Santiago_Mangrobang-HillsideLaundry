@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\PosOrder;
+use App\Models\OrderDetail; 
+use Illuminate\Http\Request;
+use Barryvdh\DomPDF\Facade\Pdf;
+
+class SalesReportController extends Controller
+{
+    public function page() 
+    { 
+        return view('sales.index'); 
+    }
+
+    public function index(Request $request)
+    {
+        $query = PosOrder::with([
+            'customer', 
+            'service', 
+            'items', 
+            'addons.addon',  // Load the addon relationship
+            'orderDetails'
+        ])->orderBy('created_at', 'desc');
+
+        if ($request->filled('from_date')) {
+            $query->whereDate('created_at', '>=', $request->from_date);
+        }
+        if ($request->filled('to_date')) {
+            $query->whereDate('created_at', '<=', $request->to_date);
+        }
+        if ($request->filled('service_mode')) {
+            $query->where('service_mode', $request->service_mode);
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+        if ($request->filled('customer_name')) {
+            $name = $request->customer_name;
+            $query->whereHas('customer', function($q) use ($name) {
+                $q->where('first_name', 'like', "%{$name}%")
+                  ->orWhere('last_name', 'like', "%{$name}%");
+            });
+        }
+
+        $orders = $query->get();
+        
+        $totalSales = $orders->sum('total');
+        $totalOrders = $orders->count();
+
+        if ($request->get('export') === 'pdf') {
+            $pdf = Pdf::loadView('reports.sales', compact('orders', 'totalSales', 'totalOrders'));
+            return $pdf->download('sales-report-' . now()->format('Y-m-d') . '.pdf');
+        }
+
+        return response()->json([
+            'data' => $orders,
+            'total_sales' => $totalSales,
+            'total_orders' => $totalOrders
+        ]);
+    }
+}
