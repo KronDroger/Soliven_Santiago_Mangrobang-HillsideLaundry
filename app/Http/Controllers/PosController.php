@@ -13,7 +13,8 @@ use App\Models\Service;
 use App\Models\OrderDetail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use DB;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class PosController extends Controller
@@ -36,12 +37,12 @@ class PosController extends Controller
         DB::beginTransaction();
         
         try {
-            \Log::info('Checkout started', $request->all());
+            Log::info('Checkout started', $request->all());
 
             $validated = $request->validate([
                 'customer_id' => 'nullable|exists:customers,id',
                 'service_id' => 'required|exists:services,id',
-                'service_mode' => 'required|in:drop_off,self_service,pickup,delivery,walk_in',
+                'service_mode' => 'required|in:drop_off,self_service,walk_in',
                 'number_of_loads' => 'required|integer|min:1',
                 'item_details' => 'array',
                 'item_details.*.type' => 'sometimes|required|string',
@@ -51,7 +52,7 @@ class PosController extends Controller
                 'items.*.product_id' => 'required_with:items|exists:products,id',
                 'items.*.quantity' => 'required_with:items|integer|min:1',
                 'amount_paid' => 'required|numeric|min:0',
-                'payment_method' => 'required|in:cash,gcash,maya,card'
+                'payment_method' => 'required|in:cash'
             ]);
 
             $service = Service::find($validated['service_id']);
@@ -76,7 +77,7 @@ class PosController extends Controller
                 'payment_method' => $validated['payment_method']
             ]);
 
-            \Log::info('Order created', ['order_id' => $order->id]);
+            Log::info('Order created', ['order_id' => $order->id]);
 
             // Process item details (tracking items - no charge)
             if (isset($validated['item_details'])) {
@@ -88,7 +89,7 @@ class PosController extends Controller
                         'notes' => $itemDetail['notes'] ?? null,
                     ]);
                 }
-                \Log::info('Item details processed', ['count' => count($validated['item_details'])]);
+                Log::info('Item details processed', ['count' => count($validated['item_details'])]);
             }
 
             // Process products (paid items)
@@ -122,7 +123,7 @@ class PosController extends Controller
                         'performed_by' => auth()->id(),
                     ]);
                 }
-                \Log::info('Products processed', ['count' => count($validated['items']), 'total' => $productTotal]);
+                Log::info('Products processed', ['count' => count($validated['items']), 'total' => $productTotal]);
             }
 
             // Update order totals with products
@@ -139,10 +140,11 @@ class PosController extends Controller
                 'subtotal' => $subtotal,
                 'tax' => $tax,
                 'total' => $total,
-                'payment_status' => 'paid' // CHANGED TO 'paid' since payment is received
+                'payment_status' => 'paid', // Cash payment received
+                'paid_at' => now() // Record payment timestamp
             ]);
 
-            \Log::info('Order finalized', [
+            Log::info('Order finalized', [
                 'subtotal' => $subtotal,
                 'tax' => $tax,
                 'total' => $total
@@ -158,7 +160,7 @@ class PosController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            \Log::error('Checkout error: ' . $e->getMessage(), [
+            Log::error('Checkout error: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString()
             ]);
             

@@ -10,7 +10,19 @@ class ApiCustomerController extends Controller
 {
     public function index()
     {
-        return Customer::orderBy('first_name')->get();
+        return Customer::query()
+            ->whereNull('deleted_at')
+            ->get()
+            ->sortBy('first_name')
+            ->values();
+    }
+
+    public function archived()
+    {
+        return Customer::onlyTrashed()
+            ->get()
+            ->sortBy('first_name')
+            ->values();
     }
 
     public function store(Request $request)
@@ -29,7 +41,7 @@ class ApiCustomerController extends Controller
 
     public function show($id)
     {
-        $customer = Customer::find($id);
+        $customer = Customer::withTrashed()->find($id);
         if (!$customer) {
             return response()->json(['message' => 'Customer not found'], 404);
         }
@@ -63,6 +75,17 @@ class ApiCustomerController extends Controller
         }
 
         $customer->delete();
-        return response()->json(['message' => 'Customer deleted successfully']);
+        return response()->json(['message' => 'Customer archived successfully']);
+    }
+
+    public function restore($id)
+    {
+        $customer = Customer::onlyTrashed()->find($id);
+        if (!$customer) {
+            return response()->json(['message' => 'Customer not found'], 404);
+        }
+
+        $customer->restore();
+        return response()->json(['message' => 'Customer restored successfully']);
     }
 }

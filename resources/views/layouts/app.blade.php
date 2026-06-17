@@ -8,9 +8,14 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
   <style>
     :root {
-      --primary: #2563eb;
-      --primary-dark: #1d4ed8;
-      --primary-light: #dbeafe;
+      --primary: #5d5fef;
+      --primary-dark: #4a4dc9;
+      --primary-light: #e8e8fc;
+      --sidebar-bg: #e3f2fd;
+      --sidebar-text: #1565c0;
+      --sidebar-text-muted: #1976d2;
+      --sidebar-hover: #bbdefb;
+      --sidebar-active: #1976d2;
       --gray-50: #f9fafb;
       --gray-100: #f3f4f6;
       --gray-200: #e5e7eb;
@@ -29,44 +34,59 @@
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
-    .sidebar { 
-      width: 280px; 
-      background: var(--gray-800);
-      color: white; 
+    #appSidebar { 
+      width: 300px; 
+      background: var(--sidebar-bg);
+      color: var(--sidebar-text); 
       min-height: 100vh;
       transition: all 0.3s ease;
-      box-shadow: 2px 0 8px rgba(0,0,0,0.1);
+      box-shadow: 2px 0 12px rgba(33, 150, 243, 0.1);
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
     }
 
-    .sidebar a { 
-      color: var(--gray-300); 
+    #appSidebar a { 
+      color: #1565c0; 
       display: block; 
-      padding: 12px 16px; 
+      padding: 14px 20px; 
       text-decoration: none; 
-      border-radius: 8px;
-      margin: 4px 12px;
+      border-radius: 10px;
+      margin: 6px 16px;
       transition: all 0.3s ease;
       font-weight: 500;
+      font-size: 15px;
     }
 
-    .sidebar a:hover, 
-    .sidebar a.active { 
-      background: var(--primary);
+    #appSidebar a:hover, 
+    #appSidebar a.active { 
+      background: var(--sidebar-active);
       color: white;
       transform: translateX(4px);
+      box-shadow: 0 4px 12px rgba(25, 118, 210, 0.3);
     }
 
-    .sidebar a i {
-      width: 20px;
+    #appSidebar a i {
+      width: 24px;
       text-align: center;
-      margin-right: 12px;
+      margin-right: 14px;
+      font-size: 16px;
+    }
+
+    #appSidebar .btn,
+    #appSidebar .btn:hover,
+    #appSidebar .btn:focus {
+      transform: none;
+      box-shadow: none;
     }
 
     .user-info { 
-      background: var(--gray-700); 
-      padding: 16px;
-      margin: -16px -16px 20px -16px;
-      border-bottom: 1px solid var(--gray-600);
+      background: linear-gradient(135deg, #1976d2 0%, #2196f3 100%); 
+      padding: 20px;
+      margin: -16px -16px 24px -16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      color: white;
     }
 
     .main-content {
@@ -224,14 +244,14 @@
 
     /* Responsive */
     @media (max-width: 768px) {
-      .sidebar {
+      #appSidebar {
         width: 100%;
         position: fixed;
         z-index: 1000;
         transform: translateX(-100%);
       }
       
-      .sidebar.show {
+      #appSidebar.show {
         transform: translateX(0);
       }
       
@@ -269,22 +289,30 @@
 </head>
 <body>
 <div class="d-flex">
-  <aside class="sidebar p-3">
+  <aside id="appSidebar" class="sidebar p-3">
     <div class="d-flex align-items-center mb-4">
-      <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
-        <i class="bi bi-droplet"></i>
+      <div class="rounded-circle d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px; background: #5B7FE8;">
+        <i class="bi bi-droplet-fill" style="color: white; font-size: 1.25rem;"></i>
       </div>
-      <h5 class="mb-0 text-white">Hillside Laundry</h5>
+      <h5 class="mb-0 fw-bold" style="color: #1565c0;">Hillside Laundry</h5>
     </div>
     
     <div class="user-info">
       <div class="d-flex align-items-center">
-        <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 36px; height: 36px;">
+        <div class="bg-white text-primary rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 36px; height: 36px;">
           <i class="bi bi-person"></i>
         </div>
         <div>
-          <div class="small text-white">{{ Auth::user()->name }}</div>
-          <div class="small text-gray-300">{{ ucfirst(Auth::user()->role) }}</div>
+          @php
+            $sidebarUserName = Auth::user()->getRawOriginal('name');
+            try {
+                $sidebarUserName = \Illuminate\Support\Facades\Crypt::decryptString($sidebarUserName);
+            } catch (\Illuminate\Contracts\Encryption\DecryptException $e) {
+                // Keep legacy plaintext values working.
+            }
+          @endphp
+          <div class="small fw-bold" style="color: #ffffff;">{{ $sidebarUserName }}</div>
+          <div class="small" style="color: rgba(255, 255, 255, 0.8);">{{ ucfirst(Auth::user()->role) }}</div>
         </div>
       </div>
     </div>
@@ -292,8 +320,17 @@
     <nav class="mt-3">
       <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}">
         <i class="bi bi-speedometer2"></i> Dashboard
-      </a>
-      <a href="{{ route('pos.index') }}" class="{{ request()->routeIs('pos.*') ? 'active' : '' }}">
+      </a>      @if (auth()->check() && in_array(auth()->user()->role, ['admin', 'superadmin'], true))
+        <a href="{{ route('admin.staff.index') }}" class="{{ request()->routeIs('admin.staff.*') ? 'active' : '' }}">
+          <i class="bi bi-people"></i> Staff List
+        </a>
+        <a href="{{ route('admin.audit-logs.index') }}" class="{{ request()->routeIs('admin.audit-logs.*') ? 'active' : '' }}">
+          <i class="bi bi-journal-text"></i> Audit Logs
+        </a>
+        <a href="{{ route('admin.login-logs.index') }}" class="{{ request()->routeIs('admin.login-logs.*') ? 'active' : '' }}">
+          <i class="bi bi-door-open"></i> Login Logs
+        </a>
+      @endif      <a href="{{ route('pos.index') }}" class="{{ request()->routeIs('pos.*') ? 'active' : '' }}">
         <i class="bi bi-calculator"></i> Point of Sale
       </a>
       <a href="{{ route('inventory.page') }}" class="{{ request()->routeIs('inventory.*') ? 'active' : '' }}">
@@ -310,7 +347,7 @@
     <div class="mt-auto pt-4">
       <form method="POST" action="{{ route('logout') }}">
         @csrf
-        <button type="submit" class="btn btn-outline-light w-100 d-flex align-items-center justify-content-center">
+        <button type="submit" class="btn w-100 d-flex align-items-center justify-content-center" style="background-color: #64b5f6; color: white; border: none;">
           <i class="bi bi-box-arrow-right me-2"></i> Logout
         </button>
       </form>
@@ -331,7 +368,7 @@ axios.defaults.headers.common['X-CSRF-TOKEN'] = document.querySelector('meta[nam
 
 // Mobile sidebar toggle
 function toggleSidebar() {
-  document.querySelector('.sidebar').classList.toggle('show');
+  document.getElementById('appSidebar')?.classList.toggle('show');
 }
 
 // Add loading states

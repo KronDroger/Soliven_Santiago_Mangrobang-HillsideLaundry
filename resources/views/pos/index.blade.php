@@ -347,6 +347,67 @@
     </div>
 </div>
 
+<!-- Notification Modals -->
+<!-- Success Modal -->
+<div class="modal fade" id="successModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-success text-white border-0">
+                <h5 class="modal-title">
+                    <i class="bi bi-check-circle me-2"></i>Success
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="mb-0" id="successMessage"></p>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-success" data-bs-dismiss="modal">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Error Modal -->
+<div class="modal fade" id="errorModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-danger text-white border-0">
+                <h5 class="modal-title">
+                    <i class="bi bi-exclamation-triangle me-2"></i>Error
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="mb-0" id="errorMessage"></p>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-danger" data-bs-dismiss="modal">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Warning Modal -->
+<div class="modal fade" id="warningModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-warning text-dark border-0">
+                <h5 class="modal-title">
+                    <i class="bi bi-exclamation-circle me-2"></i>Warning
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="mb-0" id="warningMessage"></p>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-warning" data-bs-dismiss="modal">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <style>
 .service-card {
     cursor: pointer;
@@ -474,12 +535,12 @@ document.addEventListener('DOMContentLoaded', function() {
         const notes = document.getElementById('itemNotes').value;
 
         if (!itemType) {
-            alert('Please select an item type');
+            showWarning('Please select an item type');
             return;
         }
 
         if (quantity < 1 || isNaN(quantity)) {
-            alert('Please enter a valid quantity');
+            showWarning('Please enter a valid quantity');
             return;
         }
 
@@ -562,19 +623,19 @@ document.addEventListener('DOMContentLoaded', function() {
         const quantity = parseInt(document.getElementById('addonQty').value);
 
         if (!selectedOption.value) {
-            alert('Please select an addon');
+            showWarning('Please select an addon');
             return;
         }
 
         if (quantity < 1 || isNaN(quantity)) {
-            alert('Please enter a valid quantity');
+            showWarning('Please enter a valid quantity');
             return;
         }
 
         // Check stock availability
         const stock = parseInt(selectedOption.dataset.stock);
         if (stock < quantity) {
-            alert(`Insufficient stock! Only ${stock} items available.`);
+            showError(`Insufficient stock! Only ${stock} items available.`);
             return;
         }
 
@@ -702,7 +763,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Place order handler
     document.getElementById('placeOrder').addEventListener('click', function() {
         if (!currentService) {
-            alert('Please select a service');
+            showWarning('Please select a service');
             return;
         }
 
@@ -710,13 +771,13 @@ document.addEventListener('DOMContentLoaded', function() {
         const total = parseFloat(document.getElementById('total').textContent.replace('₱', '')) || 0;
         
         if (customerMoney < total) {
-            alert('Please enter sufficient customer payment amount');
+            showWarning('Please enter sufficient customer payment amount');
             document.getElementById('customerMoney').focus();
             return;
         }
 
         if (itemDetails.length === 0 && addons.length === 0) {
-            alert('Please add at least one item or addon');
+            showWarning('Please add at least one item or addon');
             return;
         }
 
@@ -753,14 +814,15 @@ document.addEventListener('DOMContentLoaded', function() {
             if (data.success) {
                 currentOrderId = data.order.id;
                 document.getElementById('generateReceipt').disabled = false;
-                alert('Order placed successfully! You can now generate a receipt.');
+                showSuccess('Order placed successfully! You can now generate a receipt.');
                 resetForm();
             } else {
-                alert('Error: ' + (data.message || 'Unknown error occurred'));
+                showError('Error: ' + (data.message || 'Unknown error occurred'));
             }
         })
         .catch(error => {
-            alert('Error placing order. Please check console for details.');
+            showError('Error placing order. Please try again.');
+            console.error(error);
         })
         .finally(() => {
             button.disabled = false;
@@ -793,12 +855,31 @@ document.addEventListener('DOMContentLoaded', function() {
     // Generate receipt handler
     document.getElementById('generateReceipt').addEventListener('click', function() {
         if (!currentOrderId) {
-            alert('No order found. Please place an order first.');
+            showWarning('No order found. Please place an order first.');
             return;
         }
 
         window.open(`/pos/receipt/${currentOrderId}`, '_blank');
     });
+
+    // Modal helper functions
+    function showSuccess(message) {
+        document.getElementById('successMessage').textContent = message;
+        const modal = new bootstrap.Modal(document.getElementById('successModal'));
+        modal.show();
+    }
+
+    function showError(message) {
+        document.getElementById('errorMessage').textContent = message;
+        const modal = new bootstrap.Modal(document.getElementById('errorModal'));
+        modal.show();
+    }
+
+    function showWarning(message) {
+        document.getElementById('warningMessage').textContent = message;
+        const modal = new bootstrap.Modal(document.getElementById('warningModal'));
+        modal.show();
+    }
 
     // Initialize
     updateCounts();

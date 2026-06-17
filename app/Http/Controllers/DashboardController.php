@@ -8,6 +8,8 @@ use App\Models\Product;
 use App\Models\Service;
 use App\Models\PosOrder;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class DashboardController extends Controller
 {
@@ -51,6 +53,43 @@ class DashboardController extends Controller
         $pendingOrders = PosOrder::where('status', 'pending')->count();
         $lowStockProducts = Product::whereColumn('quantity', '<=', 'critical_quantity')->count();
 
+        // KPI Chart Data - Last 7 days sales trend
+        $salesTrend = [];
+        $salesLabels = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $date = Carbon::now()->subDays($i);
+            $salesLabels[] = $date->format('M d');
+            $salesTrend[] = PosOrder::whereDate('created_at', $date)->sum('total');
+        }
+
+        // Service distribution (only valid service modes)
+        $serviceStats = PosOrder::selectRaw('service_mode, COUNT(*) as count, SUM(total) as revenue')
+            ->whereBetween('created_at', [$fromDate . ' 00:00:00', $toDate . ' 23:59:59'])
+            ->whereIn('service_mode', ['drop_off', 'self_service', 'walk_in'])
+            ->groupBy('service_mode')
+            ->get();
+
+        // Order status breakdown
+        $statusStats = PosOrder::selectRaw('status, COUNT(*) as count')
+            ->whereBetween('created_at', [$fromDate . ' 00:00:00', $toDate . ' 23:59:59'])
+            ->groupBy('status')
+            ->get();
+
+        // Payment method breakdown (only cash)
+        $paymentStats = PosOrder::selectRaw('payment_method, SUM(total) as revenue')
+            ->whereBetween('created_at', [$fromDate . ' 00:00:00', $toDate . ' 23:59:59'])
+            ->where('payment_method', 'cash')
+            ->groupBy('payment_method')
+            ->get();
+
+        // Top products sold
+        $topProducts = DB::table('pos_order_items')
+            ->select('item_name', DB::raw('SUM(quantity) as total_quantity'), DB::raw('SUM(amount) as total_revenue'))
+            ->groupBy('item_name')
+            ->orderByDesc('total_quantity')
+            ->limit(5)
+            ->get();
+
         return view('dashboard.index', compact(
             'customersCount',
             'productsCount', 
@@ -63,7 +102,13 @@ class DashboardController extends Controller
             'fromDate',
             'toDate',
             'serviceMode',
-            'customerType'
+            'customerType',
+            'salesTrend',
+            'salesLabels',
+            'serviceStats',
+            'statusStats',
+            'paymentStats',
+            'topProducts'
         ));
     }
 }

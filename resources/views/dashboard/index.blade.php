@@ -48,7 +48,7 @@
                                 <option value="">All Services</option>
                                 <option value="drop_off" {{ $serviceMode == 'drop_off' ? 'selected' : '' }}>Drop-off</option>
                                 <option value="self_service" {{ $serviceMode == 'self_service' ? 'selected' : '' }}>Self-service</option>
-                                <option value="pickup" {{ $serviceMode == 'pickup' ? 'selected' : '' }}>Pickup</option>
+                                <option value="walk_in" {{ $serviceMode == 'walk_in' ? 'selected' : '' }}>Walk-in</option>
                             </select>
                         </div>
                         <div class="col-md-2">
@@ -163,6 +163,104 @@
                         <div class="icon-circle bg-warning-soft text-warning">
                             <i class="fas fa-cash-register"></i>
                         </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI Charts Section -->
+    <div class="row mb-4">
+        <!-- Sales Trend Chart -->
+        <div class="col-xl-6 col-lg-6 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="fas fa-chart-line me-2"></i>Sales Trend (Last 7 Days)
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <canvas id="salesTrendChart" height="60"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Service Distribution Chart -->
+        <div class="col-xl-3 col-lg-3 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="fas fa-chart-pie me-2"></i>Service Distribution
+                    </h6>
+                </div>
+                <div class="card-body d-flex align-items-center justify-content-center">
+                    <canvas id="serviceDistChart" height="180"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Order Status Chart -->
+        <div class="col-xl-3 col-lg-3 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="fas fa-tasks me-2"></i>Order Status
+                    </h6>
+                </div>
+                <div class="card-body d-flex align-items-center justify-content-center">
+                    <canvas id="orderStatusChart" height="180"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Secondary Charts Row -->
+    <div class="row mb-4">
+        <!-- Payment Method Revenue -->
+        <div class="col-xl-4 col-lg-4 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="fas fa-money-bill-wave me-2"></i>Revenue by Payment Method
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <canvas id="paymentMethodChart" height="80"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Products -->
+        <div class="col-xl-8 col-lg-8 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="fas fa-star me-2"></i>Top Selling Products
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="list-group list-group-flush" style="max-height: 240px; overflow-y: auto;">
+                        @forelse($topProducts as $index => $product)
+                        <div class="list-group-item px-0 border-0 py-2">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div class="d-flex align-items-center">
+                                    <span class="badge bg-primary me-2" style="font-size: 0.7rem;">{{ $index + 1 }}</span>
+                                    <div>
+                                        <div class="font-weight-bold text-gray-800 small">{{ $product->item_name }}</div>
+                                        <small class="text-muted" style="font-size: 0.7rem;">{{ $product->total_quantity }} units</small>
+                                    </div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="font-weight-bold text-success small">₱{{ number_format($product->total_revenue, 2) }}</div>
+                                </div>
+                            </div>
+                        </div>
+                        @empty
+                        <div class="text-center text-muted py-3">
+                            <i class="fas fa-inbox fa-2x mb-2"></i>
+                            <p class="mb-0 small">No product sales yet</p>
+                        </div>
+                        @endforelse
                     </div>
                 </div>
             </div>
@@ -508,4 +606,248 @@ setTimeout(() => {
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<script>
+// Chart.js Configuration
+Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
+Chart.defaults.color = '#6b7280';
+
+// Sales Trend Chart (Line)
+const salesTrendCtx = document.getElementById('salesTrendChart').getContext('2d');
+new Chart(salesTrendCtx, {
+    type: 'line',
+    data: {
+        labels: @json($salesLabels),
+        datasets: [{
+            label: 'Daily Sales (₱)',
+            data: @json($salesTrend),
+            borderColor: '#4e73df',
+            backgroundColor: 'rgba(78, 115, 223, 0.1)',
+            borderWidth: 3,
+            fill: true,
+            tension: 0.4,
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            pointBackgroundColor: '#4e73df',
+            pointBorderColor: '#fff',
+            pointBorderWidth: 2
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+            legend: {
+                display: false
+            },
+            tooltip: {
+                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                padding: 12,
+                titleFont: { size: 14, weight: 'bold' },
+                bodyFont: { size: 13 },
+                callbacks: {
+                    label: function(context) {
+                        return 'Sales: ₱' + context.parsed.y.toLocaleString('en-PH', {minimumFractionDigits: 2});
+                    }
+                }
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    callback: function(value) {
+                        return '₱' + value.toLocaleString();
+                    }
+                },
+                grid: {
+                    color: 'rgba(0, 0, 0, 0.05)'
+                }
+            },
+            x: {
+                grid: {
+                    display: false
+                }
+            }
+        }
+    }
+});
+
+// Service Distribution Chart (Pie)
+const serviceDistCtx = document.getElementById('serviceDistChart').getContext('2d');
+// Filter to only show valid service modes (drop_off, self_service, walk_in)
+const allServiceStats = @json($serviceStats);
+const validServiceModes = ['drop_off', 'self_service', 'walk_in'];
+const filteredServiceStats = allServiceStats.filter(stat => validServiceModes.includes(stat.service_mode));
+const serviceLabels = filteredServiceStats.map(stat => {
+    const mode = stat.service_mode.replace(/_/g, ' ');
+    return mode.charAt(0).toUpperCase() + mode.slice(1);
+});
+const serviceData = filteredServiceStats.map(stat => stat.count);
+
+new Chart(serviceDistCtx, {
+    type: 'doughnut',
+    data: {
+        labels: serviceLabels,
+        datasets: [{
+            data: serviceData,
+            backgroundColor: [
+                '#4e73df',
+                '#1cc88a',
+                '#36b9cc',
+                '#f6c23e',
+                '#e74a3b'
+            ],
+            borderWidth: 3,
+            borderColor: '#fff',
+            hoverOffset: 10
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+            legend: {
+                position: 'bottom',
+                labels: {
+                    padding: 15,
+                    font: { size: 12 },
+                    usePointStyle: true
+                }
+            },
+            tooltip: {
+                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                padding: 12,
+                callbacks: {
+                    label: function(context) {
+                        const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                        const percentage = ((context.parsed / total) * 100).toFixed(1);
+                        return context.label + ': ' + context.parsed + ' orders (' + percentage + '%)';
+                    }
+                }
+            }
+        }
+    }
+});
+
+// Order Status Chart (Doughnut)
+const orderStatusCtx = document.getElementById('orderStatusChart').getContext('2d');
+const statusLabels = @json($statusStats->pluck('status')->map(function($status) { return ucfirst($status); }));
+const statusData = @json($statusStats->pluck('count'));
+
+new Chart(orderStatusCtx, {
+    type: 'doughnut',
+    data: {
+        labels: statusLabels,
+        datasets: [{
+            data: statusData,
+            backgroundColor: [
+                '#f6c23e', // pending - yellow
+                '#36b9cc', // in_progress - cyan
+                '#1cc88a', // completed - green
+                '#4e73df', // claimed - blue
+                '#e74a3b'  // cancelled - red
+            ],
+            borderWidth: 3,
+            borderColor: '#fff',
+            hoverOffset: 10
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+            legend: {
+                position: 'bottom',
+                labels: {
+                    padding: 15,
+                    font: { size: 12 },
+                    usePointStyle: true
+                }
+            },
+            tooltip: {
+                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                padding: 12,
+                callbacks: {
+                    label: function(context) {
+                        return context.label + ': ' + context.parsed + ' orders';
+                    }
+                }
+            }
+        }
+    }
+});
+
+// Payment Method Chart (Bar)
+const paymentMethodCtx = document.getElementById('paymentMethodChart').getContext('2d');
+// Filter to only show cash (the only payment method used)
+const allPaymentStats = @json($paymentStats);
+const filteredPaymentStats = allPaymentStats.filter(stat => stat.payment_method === 'cash');
+const paymentLabels = filteredPaymentStats.map(stat => {
+    return stat.payment_method.charAt(0).toUpperCase() + stat.payment_method.slice(1);
+});
+const paymentData = filteredPaymentStats.map(stat => stat.revenue);
+
+new Chart(paymentMethodCtx, {
+    type: 'bar',
+    data: {
+        labels: paymentLabels,
+        datasets: [{
+            label: 'Revenue (₱)',
+            data: paymentData,
+            backgroundColor: [
+                'rgba(78, 115, 223, 0.8)',
+                'rgba(28, 200, 138, 0.8)',
+                'rgba(54, 185, 204, 0.8)',
+                'rgba(246, 194, 62, 0.8)'
+            ],
+            borderColor: [
+                '#4e73df',
+                '#1cc88a',
+                '#36b9cc',
+                '#f6c23e'
+            ],
+            borderWidth: 2,
+            borderRadius: 8
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+            legend: {
+                display: false
+            },
+            tooltip: {
+                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                padding: 12,
+                callbacks: {
+                    label: function(context) {
+                        return 'Revenue: ₱' + context.parsed.y.toLocaleString('en-PH', {minimumFractionDigits: 2});
+                    }
+                }
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    callback: function(value) {
+                        return '₱' + value.toLocaleString();
+                    }
+                },
+                grid: {
+                    color: 'rgba(0, 0, 0, 0.05)'
+                }
+            },
+            x: {
+                grid: {
+                    display: false
+                }
+            }
+        }
+    }
+});
+</script>
 @endsection

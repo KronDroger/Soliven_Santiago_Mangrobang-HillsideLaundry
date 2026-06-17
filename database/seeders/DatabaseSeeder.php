@@ -16,19 +16,30 @@ class DatabaseSeeder extends Seeder
         \App\Models\User::create([
             'name' => 'Admin',
             'email' => 'admin@laundryshop.com',
-            'password' => \Illuminate\Support\Facades\Hash::make('password'), 
+            'password' => \Illuminate\Support\Facades\Hash::make('#Admin123'), 
             'role' => 'admin',
-            'is_verified' => true, // ✅ Admin is verified by default
-            'email_verified_at' => now(), // ✅ Set verification timestamp
+            'is_verified' => true, 
+            'email_verified_at' => now(), 
+        ]);
+
+        \App\Models\User::create([
+            'name' => 'Super Admin',
+            'email' => 'super@laundryshop.com',
+            'password' => \Illuminate\Support\Facades\Hash::make('#Super123'),
+            'role' => 'superadmin',
+            'is_verified' => true, 
+            'email_verified_at' => now(), 
         ]);
 
         // Create customer user (needs OTP verification)
         \App\Models\User::create([
-            'name' => 'Customer One',
-            'email' => 'customer1@laundryshop.com',
-            'password' => \Illuminate\Support\Facades\Hash::make('password'), 
-            'role' => 'customer',
-            'is_verified' => false, // Customer needs OTP verification
+            'name' => 'Staff One',
+            'email' => 'staff1@laundryshop.com',
+            'password' => \Illuminate\Support\Facades\Hash::make('#Staff123'),
+            'role' => 'staff',
+            'is_verified' => true,
+            'email_verified_at' => now(),
         ]);
+
     }
 }

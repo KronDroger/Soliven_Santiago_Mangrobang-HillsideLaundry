@@ -91,7 +91,7 @@
     <!-- Printed By Information -->
     <div class="printed-by">
         <strong>Printed By:</strong> 
-        {{ auth()->user()->name }} 
+        {{ auth()->user()->email }} 
         ({{ auth()->user()->role === 'admin' ? 'Administrator' : 'Staff' }}) 
         | {{ auth()->user()->email }}
     </div>

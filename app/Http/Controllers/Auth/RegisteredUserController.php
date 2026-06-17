@@ -38,10 +38,12 @@ class RegisteredUserController extends Controller
                 'email' => $request->email,
                 'password' => Hash::make($request->password),
                 'role' => 'staff',
+                'approval_status' => 'pending',
+                'is_active' => false,
             ]);
 
-            return redirect()->route('dashboard')
-                ->with('success', 'Staff account registered successfully!');
+            return redirect()->route('login')
+                ->with('success', 'Staff account registered successfully and is waiting for approval.');
         } catch (\Exception $e) {
             return redirect()->back()
                 ->with('error', 'Registration failed. Please try again.')

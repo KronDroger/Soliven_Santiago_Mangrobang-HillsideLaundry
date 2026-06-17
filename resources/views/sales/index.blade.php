@@ -163,6 +163,90 @@
     </div>
 </div>
 
+<!-- Inventory Usage Report Section -->
+<div class="container-fluid mt-5">
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-gradient-success text-white py-3">
+            <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-boxes me-2"></i>
+                    <h5 class="mb-0 font-weight-bold">Inventory Usage Report</h5>
+                </div>
+                <button id="exportInventoryPdf" class="btn btn-light btn-sm">
+                    <i class="fas fa-file-pdf me-1"></i>Export PDF
+                </button>
+            </div>
+        </div>
+        <div class="card-body">
+            <!-- Summary Cards -->
+            <div class="row mb-4">
+                <div class="col-md-4">
+                    <div class="card bg-warning-soft border-0">
+                        <div class="card-body text-center p-3">
+                            <div class="text-warning mb-1">
+                                <i class="fas fa-cubes fa-lg"></i>
+                            </div>
+                            <div class="h4 mb-0 text-warning font-weight-bold" id="totalProductsUsed">0</div>
+                            <div class="small text-muted">Total Units Used</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card bg-danger-soft border-0">
+                        <div class="card-body text-center p-3">
+                            <div class="text-danger mb-1">
+                                <i class="fas fa-dollar-sign fa-lg"></i>
+                            </div>
+                            <div class="h4 mb-0 text-danger font-weight-bold">₱<span id="totalInventoryCost">0.00</span></div>
+                            <div class="small text-muted">Total Cost</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card bg-success-soft border-0">
+                        <div class="card-body text-center p-3">
+                            <div class="text-success mb-1">
+                                <i class="fas fa-chart-pie fa-lg"></i>
+                            </div>
+                            <div class="h4 mb-0 text-success font-weight-bold">₱<span id="totalInventoryValue">0.00</span></div>
+                            <div class="small text-muted">Total Value</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Inventory Usage Table -->
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Product Name</th>
+                            <th>Brand</th>
+                            <th>Unit</th>
+                            <th class="text-center">Qty Used</th>
+                            <th class="text-end">Buy Price</th>
+                            <th class="text-end">Unit Price</th>
+                            <th class="text-end">Total Cost</th>
+                            <th class="text-end">Total Value</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventoryUsageTableBody">
+                        <tr>
+                            <td colspan="9" class="text-center py-4">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                                <p class="text-muted mt-2">Loading inventory usage data...</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Status Update Modal -->
 <div class="modal fade" id="statusModal">
     <div class="modal-dialog modal-lg">
@@ -384,6 +468,16 @@
 
 <script>
 // Make functions globally available
+@php
+    $printedBy = auth()->user()->getRawOriginal('name');
+
+    try {
+        $printedBy = \Illuminate\Support\Facades\Crypt::decryptString($printedBy);
+    } catch (\Illuminate\Contracts\Encryption\DecryptException $e) {
+        // Keep legacy plaintext values working.
+    }
+@endphp
+
 window.loadSalesReport = function() {
     const params = new URLSearchParams();
     const fromDate = document.getElementById('fromDate').value;
@@ -399,7 +493,7 @@ window.loadSalesReport = function() {
     if (orderStatus) params.append('status', orderStatus);
     
     // Add current user info to PDF link
-    params.append('printed_by', '{{ auth()->user()->name }}');
+    params.append('printed_by', @json($printedBy));
     params.append('user_role', '{{ auth()->user()->role }}');
     params.append('user_email', '{{ auth()->user()->email }}');
     
@@ -624,20 +718,35 @@ window.updateOrderStatus = function() {
 };
 
 window.quickClaim = function(orderId) {
-    if (confirm('Mark this order as CLAIMED?')) {
+    // Find order number from the table
+    const orderRow = document.querySelector(`button[onclick="quickClaim(${orderId})"]`).closest('tr');
+    const orderNumber = orderRow.querySelector('td:nth-child(2)').textContent.trim();
+    
+    // Set modal content
+    document.getElementById('claimOrderNumber').textContent = orderNumber;
+    
+    // Show modal
+    const claimModal = new bootstrap.Modal(document.getElementById('claimModal'));
+    claimModal.show();
+    
+    // Set up confirmation button
+    document.getElementById('confirmClaimBtn').onclick = function() {
         axios.patch(api(`api/orders/${orderId}/claim`))
             .then(response => {
                 if (response.data.success) {
+                    claimModal.hide();
                     showNotification('Order marked as claimed!', 'success');
                     loadSalesReport(); // Reload the table
                 } else {
+                    claimModal.hide();
                     alert('Error: ' + response.data.message);
                 }
             })
             .catch(error => {
+                claimModal.hide();
                 alert('Error: ' + (error.response?.data?.message || error.message));
             });
-    }
+    };
 };
 
 window.showNotification = function(message, type = 'success') {
@@ -666,20 +775,125 @@ window.api = function(path) {
 document.addEventListener('DOMContentLoaded', function() {
     // Load sales report on page load
     loadSalesReport();
+    loadInventoryUsage();
     
     // Filter button event
     document.getElementById('filterBtn').addEventListener('click', function() {
         loadSalesReport();
+        loadInventoryUsage();
+    });
+    
+    // Export inventory PDF button
+    document.getElementById('exportInventoryPdf').addEventListener('click', function() {
+        const fromDate = document.getElementById('fromDate').value;
+        const toDate = document.getElementById('toDate').value;
+        window.open(`/inventory/usage-report?from_date=${fromDate}&to_date=${toDate}&export=pdf`, '_blank');
     });
     
     // Enter key support for filters
     document.addEventListener('keypress', function(e) {
         if (e.key === 'Enter') {
             loadSalesReport();
+            loadInventoryUsage();
         }
     });
 });
+
+function loadInventoryUsage() {
+    const fromDate = document.getElementById('fromDate').value;
+    const toDate = document.getElementById('toDate').value;
+    
+    axios.get(api(`inventory/usage-report?from_date=${fromDate}&to_date=${toDate}`))
+        .then(response => {
+            const data = response.data.data;
+            const summary = response.data.summary;
+            
+            // Update summary cards
+            document.getElementById('totalProductsUsed').textContent = summary.total_quantity.toLocaleString();
+            document.getElementById('totalInventoryCost').textContent = summary.total_cost.toLocaleString('en-PH', {minimumFractionDigits: 2});
+            document.getElementById('totalInventoryValue').textContent = summary.total_value.toLocaleString('en-PH', {minimumFractionDigits: 2});
+            
+            // Populate table
+            const tbody = document.getElementById('inventoryUsageTableBody');
+            
+            if (data.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="text-center py-4">
+                            <i class="fas fa-inbox fa-2x text-muted mb-2"></i>
+                            <p class="text-muted mb-0">No inventory usage data for selected period</p>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            let html = '';
+            data.forEach((item, index) => {
+                html += `
+                    <tr>
+                        <td class="text-muted">${index + 1}</td>
+                        <td class="font-weight-bold">${item.product_name}</td>
+                        <td><span class="badge bg-info">${item.brand}</span></td>
+                        <td class="text-muted small">${item.unit}</td>
+                        <td class="text-center font-weight-bold text-primary">${item.total_quantity_used}</td>
+                        <td class="text-end">₱${parseFloat(item.buy_price).toLocaleString('en-PH', {minimumFractionDigits: 2})}</td>
+                        <td class="text-end">₱${parseFloat(item.unit_price).toLocaleString('en-PH', {minimumFractionDigits: 2})}</td>
+                        <td class="text-end font-weight-bold text-danger">₱${parseFloat(item.total_cost).toLocaleString('en-PH', {minimumFractionDigits: 2})}</td>
+                        <td class="text-end font-weight-bold text-success">₱${parseFloat(item.total_value).toLocaleString('en-PH', {minimumFractionDigits: 2})}</td>
+                    </tr>
+                `;
+            });
+            
+            tbody.innerHTML = html;
+        })
+        .catch(error => {
+            console.error('Error loading inventory usage:', error);
+            document.getElementById('inventoryUsageTableBody').innerHTML = `
+                <tr>
+                    <td colspan="9" class="text-center py-4 text-danger">
+                        <i class="fas fa-exclamation-triangle fa-2x mb-2"></i>
+                        <p class="mb-0">Error loading inventory usage data</p>
+                    </td>
+                </tr>
+            `;
+        });
+}
 </script>
+
+<!-- Claim Confirmation Modal -->
+<div class="modal fade" id="claimModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-success text-white border-0">
+                <h5 class="modal-title">
+                    <i class="bi bi-check-circle-fill me-2"></i>Claim Order
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="text-center mb-3">
+                    <i class="bi bi-flag-fill text-success" style="font-size: 3rem;"></i>
+                </div>
+                <h6 class="text-center mb-3">Mark this order as CLAIMED?</h6>
+                <div class="alert alert-info mb-0">
+                    <small>
+                        <i class="bi bi-info-circle me-1"></i>
+                        Order <strong id="claimOrderNumber"></strong> will be marked as claimed and completed.
+                    </small>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x me-1"></i>Cancel
+                </button>
+                <button type="button" class="btn btn-success" id="confirmClaimBtn">
+                    <i class="bi bi-check-circle me-1"></i>Mark as Claimed
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 @endsection

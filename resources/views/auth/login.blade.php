@@ -3,6 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <title>Login - Laundry Shop</title>
+    @php($recaptchaVersion = strtolower((string) config('services.recaptcha.version', 'v2')))
+    @if (filled(config('services.recaptcha.site_key')))
+        @if ($recaptchaVersion === 'v3')
+            <script src="https://www.google.com/recaptcha/api.js?render={{ config('services.recaptcha.site_key') }}" async defer></script>
+        @else
+            <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+        @endif
+    @endif
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -331,8 +339,14 @@
                         <input id="remember" type="checkbox" name="remember" class="form-check-input">
                         <label for="remember" class="form-check-label small">Remember me</label>
                     </div>
-                    <a href="#" class="link small">Forgot password?</a>
+                    <a href="{{ route('password.request') }}" class="link small">Forgot password?</a>
                 </div>
+
+                @if (filled(config('services.recaptcha.site_key')) && $recaptchaVersion !== 'v3')
+                    <div class="mb-3 d-flex justify-content-center">
+                        <div class="g-recaptcha" data-sitekey="{{ config('services.recaptcha.site_key') }}"></div>
+                    </div>
+                @endif
 
                 <!-- Login Messages -->
                 <div id="loginMessages"></div>
@@ -410,6 +424,9 @@
 <script>
 // ... (keep all your existing JavaScript code exactly the same) ...
 // The JavaScript functionality remains unchanged, only CSS was updated
+const hasRecaptcha = {{ filled(config('services.recaptcha.site_key')) ? 'true' : 'false' }};
+const recaptchaVersion = @json(strtolower((string) config('services.recaptcha.version', 'v2')));
+const recaptchaSiteKey = @json(config('services.recaptcha.site_key'));
 let countdownInterval;
 let timeLeft = 120;
 
@@ -480,6 +497,27 @@ function getCsrfToken() {
            '{{ csrf_token() }}';
 }
 
+function executeRecaptcha(action) {
+    return new Promise((resolve, reject) => {
+        if (!window.grecaptcha || typeof grecaptcha.ready !== 'function' || typeof grecaptcha.execute !== 'function') {
+            reject(new Error('reCAPTCHA is not available'));
+            return;
+        }
+
+        grecaptcha.ready(() => {
+            grecaptcha.execute(recaptchaSiteKey, { action })
+                .then(resolve)
+                .catch(reject);
+        });
+    });
+}
+
+function resetV2Recaptcha() {
+    if (hasRecaptcha && recaptchaVersion !== 'v3' && window.grecaptcha && typeof grecaptcha.reset === 'function') {
+        grecaptcha.reset();
+    }
+}
+
 function showOTPSection(email, loginAttemptId, debugOtp = null) {
     document.getElementById('loginSection').style.display = 'none';
     document.getElementById('otpSection').style.display = 'block';
@@ -523,11 +561,26 @@ document.getElementById('loginForm').addEventListener('submit', async function(e
     
     loginBtn.disabled = true;
     spinner.classList.remove('d-none');
-
-    const formData = new FormData(this);
     const email = document.getElementById('email').value;
     
     try {
+        const formData = new FormData(this);
+
+        if (hasRecaptcha) {
+            if (recaptchaVersion === 'v3') {
+                const recaptchaToken = await executeRecaptcha('login');
+                formData.set('g-recaptcha-response', recaptchaToken);
+            } else {
+                const v2Token = formData.get('g-recaptcha-response');
+                if (!v2Token) {
+                    showMessage('loginMessages', 'Please complete the captcha challenge before logging in.', 'danger');
+                    loginBtn.disabled = false;
+                    spinner.classList.add('d-none');
+                    return;
+                }
+            }
+        }
+
         const response = await fetch('/login', {
             method: 'POST',
             headers: {
@@ -540,10 +593,10 @@ document.getElementById('loginForm').addEventListener('submit', async function(e
         const data = await response.json();
         
         if (response.ok) {
-            // ✅ ADMIN BYPASS: Check if it's admin login
-            if (data.is_admin) {
-                showMessage('loginMessages', data.message || 'Admin login successful!', 'success');
-                // Redirect admin directly to dashboard
+            // ✅ ADMIN BYPASS: Check if it's admin or superadmin login
+            if (data.is_admin || ['admin', 'superadmin'].includes(data.role)) {
+                showMessage('loginMessages', data.message || 'Privileged user login successful!', 'success');
+                // Redirect privileged users directly to dashboard
                 setTimeout(() => {
                     window.location.href = data.redirect_url || '/dashboard';
                 }, 1000);
@@ -556,9 +609,11 @@ document.getElementById('loginForm').addEventListener('submit', async function(e
             const errorMsg = data.errors ? Object.values(data.errors).flat().join('<br>') : 
                            data.message || data.error || 'Login failed. Please try again.';
             showMessage('loginMessages', errorMsg, 'danger');
+            resetV2Recaptcha();
         }
     } catch (error) {
         showMessage('loginMessages', 'Network error. Please check your connection and try again.', 'danger');
+        resetV2Recaptcha();
     } finally {
         loginBtn.disabled = false;
         spinner.classList.add('d-none');

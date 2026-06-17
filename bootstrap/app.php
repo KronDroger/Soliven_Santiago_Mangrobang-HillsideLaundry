@@ -14,6 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Register as route middleware
         $middleware->alias([
             'otp' => \App\Http\Middleware\VerifyOtp::class,
+            'account.active' => \App\Http\Middleware\EnsureActiveAccount::class,
+            'role' => \App\Http\Middleware\EnsureRole::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

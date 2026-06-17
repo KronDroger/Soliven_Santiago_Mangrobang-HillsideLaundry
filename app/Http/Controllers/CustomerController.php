@@ -14,7 +14,12 @@ class CustomerController extends Controller
 
     public function index()
     {
-        return response()->json(Customer::orderBy('first_name')->get());
+        $customers = Customer::query()
+            ->get()
+            ->sortBy('first_name')
+            ->values();
+
+        return response()->json($customers);
     }
 
     public function store(Request $request)

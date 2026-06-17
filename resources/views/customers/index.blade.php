@@ -2,7 +2,6 @@
 
 @section('content')
 <div class="container-fluid">
-    <!-- Header -->
     <div class="d-flex justify-content-between align-items-center mb-6">
         <div>
             <h1 class="h2 mb-2">Customer Management</h1>
@@ -76,6 +75,9 @@
                         </span>
                         <input type="text" id="customerSearch" class="form-control border-start-0" placeholder="Search customers...">
                     </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm position-relative" onclick="setCustomerView('archived')">
+                        <i class="bi bi-archive"></i>
+                    </button>
                     <span class="badge bg-primary" id="customerCount">0 customers</span>
                 </div>
             </div>
@@ -219,15 +221,30 @@
 
 <script>
 const api = p => '/' + p.replace(/^\/+/, '');
+let currentCustomerView = 'active';
+
+function getCustomerEndpoint(view = currentCustomerView) {
+    return view === 'archived' ? 'api/customers/archived' : 'api/customers';
+}
+
+function setCustomerView(view) {
+    currentCustomerView = view;
+
+    document.getElementById('activeCustomersBtn').classList.toggle('active', view === 'active');
+    document.getElementById('archivedCustomersBtn').classList.toggle('active', view === 'archived');
+
+    loadCustomers();
+}
 
 function loadCustomers() {
-    axios.get(api('api/customers')).then(r => {
+    axios.get(api(getCustomerEndpoint())).then(r => {
         const customers = r.data;
         const rows = customers.map(c => {
             const initials = (c.first_name.charAt(0) + (c.last_name.charAt(0) || '')).toUpperCase();
             const fullName = `${c.first_name} ${c.middle_name || ''} ${c.last_name}`.trim();
             const customerType = c.customer_type === 'regular' ? 'Regular' : 'Walk-in';
             const statusClass = c.customer_type === 'regular' ? 'status-regular' : 'status-walkin';
+            const isArchived = currentCustomerView === 'archived';
             
             return `
                 <tr>
@@ -251,18 +268,24 @@ function loadCustomers() {
                         </span>
                     </td>
                     <td>
-                        <span class="text-success">
-                            Active
+                        <span class="${isArchived ? 'text-warning' : 'text-success'}">
+                            ${isArchived ? 'Archived' : 'Active'}
                         </span>
                     </td>
                     <td class="text-center">
                         <div class="btn-group btn-group-sm">
-                            <button class="btn text-warning" onclick="editCustomer(${c.id})">
-                                <i class="bi bi-pencil me-1"></i> 
-                            </button>
-                            <button class="btn text-danger" onclick="deleteCustomer(${c.id})">
-                                <i class="bi bi-trash me-1"></i> 
-                            </button>
+                            ${isArchived ? `
+                                <button class="btn text-success" onclick="restoreCustomer(${c.id})">
+                                    <i class="bi bi-arrow-counterclockwise me-1"></i>
+                                </button>
+                            ` : `
+                                <button class="btn text-warning" onclick="editCustomer(${c.id})">
+                                    <i class="bi bi-pencil me-1"></i>
+                                </button>
+                                <button class="btn text-danger" onclick="archiveCustomer(${c.id})">
+                                    <i class="bi bi-archive me-1"></i>
+                                </button>
+                            `}
                         </div>
                     </td>
                 </tr>
@@ -271,7 +294,7 @@ function loadCustomers() {
         
         document.querySelector('#customerTbl tbody').innerHTML = rows;
         updateCustomerStats(customers);
-        document.getElementById('customerCount').textContent = `${customers.length} customers`;
+        document.getElementById('customerCount').textContent = `${customers.length} ${currentCustomerView === 'archived' ? 'archived customers' : 'customers'}`;
     }).catch(err => {
         showNotification('Error loading customers: ' + (err.response?.data?.message || err.message), 'error');
     });
@@ -357,15 +380,28 @@ document.getElementById('updateCustomerBtn').addEventListener('click', function(
         });
 });
 
-function deleteCustomer(id) {
-    if (confirm('Are you sure you want to delete this customer?')) {
+function archiveCustomer(id) {
+    if (confirm('Are you sure you want to archive this customer?')) {
         axios.delete(api(`api/customers/${id}`))
             .then(() => {
                 loadCustomers();
-                showNotification('Customer deleted successfully!', 'success');
+                showNotification('Customer archived successfully!', 'success');
             })
             .catch(err => {
-                showNotification('Error deleting customer: ' + (err.response?.data?.message || err.message), 'error');
+                showNotification('Error archiving customer: ' + (err.response?.data?.message || err.message), 'error');
+            });
+    }
+}
+
+function restoreCustomer(id) {
+    if (confirm('Are you sure you want to restore this customer?')) {
+        axios.patch(api(`api/customers/${id}/restore`))
+            .then(() => {
+                loadCustomers();
+                showNotification('Customer restored successfully!', 'success');
+            })
+            .catch(err => {
+                showNotification('Error restoring customer: ' + (err.response?.data?.message || err.message), 'error');
             });
     }
 }
@@ -439,6 +475,9 @@ document.getElementById('customerSearch').addEventListener('input', function(e) 
         row.style.display = text.includes(searchTerm) ? '' : 'none';
     });
 });
+
+document.getElementById('activeCustomersBtn').addEventListener('click', () => setCustomerView('active'));
+document.getElementById('archivedCustomersBtn').addEventListener('click', () => setCustomerView('archived'));
 
 window.addEventListener('DOMContentLoaded', loadCustomers);
 </script>

@@ -4,11 +4,14 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\SalesReportController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Admin\StaffManagementController;
+use App\Http\Controllers\Admin\LoginLogsController;
 
 // API Controllers
 use App\Http\Controllers\Api\ServiceController as ApiServiceController;
@@ -30,6 +33,12 @@ Route::middleware('guest')->group(function () {
     Route::post('/resend-otp', [AuthController::class, 'resendOTP'])->name('resend-otp');
     Route::post('/verify-login-otp', [AuthController::class, 'verifyLoginOTP'])->name('verify-login-otp');
     Route::post('/resend-login-otp', [AuthController::class, 'resendLoginOTP'])->name('resend-login-otp');
+    
+    // Password Reset Routes
+    Route::get('/forgot-password', [ForgotPasswordController::class, 'showForgotPasswordForm'])->name('password.request');
+    Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLink'])->name('password.email');
+    Route::get('/password/reset/{token}', [ForgotPasswordController::class, 'showResetForm'])->name('password.reset');
+    Route::post('/reset-password', [ForgotPasswordController::class, 'resetPassword'])->name('password.update');
 });
 
 
@@ -37,7 +46,7 @@ Route::middleware('guest')->group(function () {
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
 // Protected routes
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'account.active'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // POS Routes with receipt
@@ -56,10 +65,22 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/inventory', [InventoryController::class, 'page'])->name('inventory.page');
     Route::get('/inventory/archived', [InventoryController::class, 'archived'])->name('inventory.archived');
+    Route::get('/inventory/usage-report', [InventoryController::class, 'usageReport'])->name('inventory.usage-report');
 
     Route::prefix('sales')->group(function () {
         Route::get('/', [SalesReportController::class, 'page'])->name('sales.page');
         Route::get('/report', [SalesReportController::class, 'index'])->name('sales.report');
+    });
+
+    Route::prefix('admin')->middleware('role:admin,superadmin')->group(function () {
+        Route::get('/staff', [StaffManagementController::class, 'index'])->name('admin.staff.index');
+        Route::post('/staff/{user}/approve', [StaffManagementController::class, 'approve'])->name('admin.staff.approve');
+        Route::post('/staff/{user}/activate', [StaffManagementController::class, 'activate'])->name('admin.staff.activate');
+        Route::post('/staff/{user}/deactivate', [StaffManagementController::class, 'deactivate'])->name('admin.staff.deactivate');
+        Route::post('/staff/{user}/unlock', [StaffManagementController::class, 'unlock'])->name('admin.staff.unlock');
+        Route::post('/staff/{user}/change-role', [StaffManagementController::class, 'changeRole'])->name('admin.staff.change-role');
+        Route::get('/audit-logs', [StaffManagementController::class, 'auditLogs'])->name('admin.audit-logs.index');
+        Route::get('/login-logs', [LoginLogsController::class, 'index'])->name('admin.login-logs.index');
     });
 });
 
@@ -68,10 +89,12 @@ Route::prefix('api')->group(function () {
     // Customers API
     Route::prefix('customers')->group(function () {
         Route::get('/', [ApiCustomerController::class, 'index']);
+        Route::get('/archived', [ApiCustomerController::class, 'archived']);
         Route::post('/', [ApiCustomerController::class, 'store']);
         Route::get('/{id}', [ApiCustomerController::class, 'show']);
         Route::put('/{id}', [ApiCustomerController::class, 'update']);
         Route::delete('/{id}', [ApiCustomerController::class, 'destroy']);
+        Route::patch('/{id}/restore', [ApiCustomerController::class, 'restore']);
     });
 
     // Services API

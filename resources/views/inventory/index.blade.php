@@ -31,7 +31,7 @@
                         </span>
                         <input type="text" id="productSearch" class="form-control border-start-0" placeholder="Search Services...">
                     </div>
-                <a href="{{ route('inventory.archived') }}" class="btn btn-outline-secondary btn-sm position-relative">
+                    <a href="{{ route('inventory.archived') }}" class="btn btn-outline-secondary btn-sm position-relative">
                         <i class="bi bi-archive"></i>
                         @if($archivedServicesCount > 0)
                         <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
@@ -236,6 +236,40 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Archive Confirmation Modal -->
+<div class="modal fade" id="archiveModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-warning text-white border-0">
+                <h5 class="modal-title">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Archive Confirmation
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="text-center mb-3">
+                    <i class="bi bi-archive text-warning" style="font-size: 3rem;"></i>
+                </div>
+                <h6 class="text-center mb-3">Are you sure you want to archive this <span id="archiveItemType">item</span>?</h6>
+                <div class="alert alert-warning mb-0">
+                    <small>
+                        <i class="bi bi-info-circle me-1"></i>
+                        <strong id="archiveItemName"></strong> will no longer be available for new orders.
+                    </small>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x me-1"></i>Cancel
+                </button>
+                <button type="button" class="btn btn-warning" id="confirmArchiveBtn">
+                    <i class="bi bi-archive me-1"></i>Archive
+                </button>
             </div>
         </div>
     </div>
@@ -513,28 +547,58 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Archive service
     window.archiveService = function(id) {
-        if (confirm('Are you sure you want to archive this service? It will no longer be available for new orders.')) {
+        // Find service name from the table
+        const serviceRow = document.querySelector(`button[onclick="archiveService(${id})"]`).closest('tr');
+        const serviceName = serviceRow.querySelector('td:nth-child(2)').textContent.trim();
+        
+        // Set modal content
+        document.getElementById('archiveItemType').textContent = 'service';
+        document.getElementById('archiveItemName').textContent = serviceName;
+        
+        // Show modal
+        const archiveModal = new bootstrap.Modal(document.getElementById('archiveModal'));
+        archiveModal.show();
+        
+        // Set up confirmation button
+        document.getElementById('confirmArchiveBtn').onclick = function() {
             axios.patch(api(`api/services/${id}/archive`))
                 .then(() => {
+                    archiveModal.hide();
                     location.reload();
                 })
                 .catch(error => {
+                    archiveModal.hide();
                     alert('Error archiving service: ' + error.message);
                 });
-        }
+        };
     };
 
     // Archive product
     window.archiveProduct = function(id) {
-        if (confirm('Are you sure you want to archive this product? It will no longer be available for new orders.')) {
+        // Find product name from the table
+        const productRow = document.querySelector(`button[onclick="archiveProduct(${id})"]`).closest('tr');
+        const productName = productRow.querySelector('td:nth-child(2)').textContent.trim();
+        
+        // Set modal content
+        document.getElementById('archiveItemType').textContent = 'product';
+        document.getElementById('archiveItemName').textContent = productName;
+        
+        // Show modal
+        const archiveModal = new bootstrap.Modal(document.getElementById('archiveModal'));
+        archiveModal.show();
+        
+        // Set up confirmation button
+        document.getElementById('confirmArchiveBtn').onclick = function() {
             axios.patch(api(`api/products/${id}/archive`))
                 .then(() => {
+                    archiveModal.hide();
                     location.reload();
                 })
                 .catch(error => {
+                    archiveModal.hide();
                     alert('Error archiving product: ' + error.message);
                 });
-        }
+        };
     };
 });
 </script>

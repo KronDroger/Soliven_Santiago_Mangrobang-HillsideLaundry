@@ -114,22 +114,6 @@ class LaundryShopSeeder extends Seeder
     foreach ($products as $product) {
         Product::create($product);
     }
-
-    Customer::create([
-        'first_name' => 'Juan',
-        'last_name' => 'Dela Cruz',
-        'contact' => '09123456789',
-        'customer_type' => 'regular',
-        'available' => true
-    ]);
-
-    Customer::create([
-        'first_name' => 'Maria',
-        'last_name' => 'Santos',
-        'contact' => '09198765432',
-        'customer_type' => 'walkin',
-        'available' => true
-    ]);
     
   }
 }
