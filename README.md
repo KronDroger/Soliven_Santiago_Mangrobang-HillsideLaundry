@@ -56,6 +56,16 @@ In order to ensure that the Laravel community is welcoming to all, please review
 
 If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
 
+## Captcha Setup
+
+Login captcha supports Google reCAPTCHA v2 (default) and v3.
+
+- Set `RECAPTCHA_VERSION` in your `.env` file (`v2` or `v3`).
+- Set `RECAPTCHA_SITE_KEY` and `RECAPTCHA_SECRET_KEY` in your `.env` file.
+- If you use `v3`, set `RECAPTCHA_SCORE_THRESHOLD` (for example `0.5`).
+- Clear config cache after updating env values if needed.
+
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+# Hillside
